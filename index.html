@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>REDLINE — Canyon Flight / Stage 1</title>
+<style>
+  :root{color-scheme:dark}
+  *{box-sizing:border-box}
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090b10;font-family:Arial,sans-serif}
+  body{display:grid;place-items:center}
+  #frame{position:relative;width:min(100vw,56.25vh);height:min(177.7778vw,100vh);aspect-ratio:9/16;background:#111;overflow:hidden}
+  canvas{display:block;width:100%;height:100%}
+  #hud{position:absolute;inset:0;pointer-events:none;color:#f3e9dc;text-shadow:0 2px 12px #000}
+  #brand{position:absolute;top:3.4%;left:5%;font-size:10px;letter-spacing:.28em;opacity:.8}
+  #stage{position:absolute;top:3.4%;right:5%;font-size:9px;letter-spacing:.2em;opacity:.65}
+  #readout{position:absolute;left:5%;bottom:4%;font-size:9px;letter-spacing:.18em;line-height:1.8;opacity:.72}
+  #crosshair{position:absolute;left:50%;top:48%;width:18px;height:18px;transform:translate(-50%,-50%);opacity:.45}
+  #crosshair:before,#crosshair:after{content:"";position:absolute;background:#e8d7c4}
+  #crosshair:before{left:8px;top:0;width:1px;height:18px}
+  #crosshair:after{left:0;top:8px;width:18px;height:1px}
+  #hint{position:absolute;bottom:4%;right:5%;font-size:8px;letter-spacing:.13em;opacity:.48;text-align:right}
+</style>
+</head>
+<body>
+<div id="frame">
+  <div id="hud">
+    <div id="brand">REDLINE / FLIGHT TEST</div><div id="stage">STAGE 01 — BLOCKOUT</div>
+    <div id="crosshair"></div>
+    <div id="readout">ALT  LOW CANYON RUN<br>FORMATION  02 CONTACTS<br>FLIGHT PATH  CONTINUOUS</div>
+    <div id="hint">AUTOPILOT CINEMATIC<br>NO INPUT REQUIRED</div>
+  </div>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const frame=document.querySelector('#frame');
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9b7863);
+scene.fog=new THREE.FogExp2(0x9b7863,0.0018);
+const camera=new THREE.PerspectiveCamera(56,9/16,0.1,1800);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));
+renderer.setSize(1080,1920,false);
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.12;
+frame.prepend(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xc9d8e4,0x573526,2.0));
+const sun=new THREE.DirectionalLight(0xffd4a0,2.6);sun.position.set(-180,260,120);scene.add(sun);
+
+const mat=(color,roughness=1)=>new THREE.MeshStandardMaterial({color,roughness});
+const rockMats=[0x75402f,0x96533a,0xb66c48,0x874936,0xc08055,0x63382f].map(c=>mat(c));
+const darkRock=mat(0x4c3029), waterMat=new THREE.MeshStandardMaterial({color:0x315d65,roughness:.24,metalness:.18});
+const sandMat=mat(0xb68a62), grey=mat(0x777f83,.72), dark=mat(0x343c43,.8), glass=new THREE.MeshStandardMaterial({color:0x152d3c,metalness:.45,roughness:.18});
+const world=new THREE.Group();scene.add(world);
+
+function box(parent,x,y,z,sx,sy,sz,material){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),material);
+ m.position.set(x,y,z);parent.add(m);return m;
+}
+// Long canyon corridor, built from broad stratified block ledges.
+for(let side of [-1,1]){
+ for(let i=0;i<18;i++){
+  const z=-i*82+220, width=105+(i%4)*12, height=55+(i%5)*19;
+  for(let layer=0;layer<6;layer++){
+   const h=9+(layer%2)*3;
+   box(world,side*(92+width*.42),-8+layer*height/6,z,width,h,92,rockMats[(i+layer)%rockMats.length]);
+  }
+  // stepped cliff shoulders and occasional high mesas
+  box(world,side*(155+(i%3)*15),height*.58,z-20,55,height*.65,115,rockMats[(i+2)%rockMats.length]);
+ }
+}
+// river and sandy banks, repeating into the distance
+box(world,0,-27,-470,94,2,1700,waterMat);
+for(let i=0;i<30;i++){
+ const z=180-i*58;
+ box(world,-61,-26,z,24,2,62,sandMat);
+ box(world,64,-26,z-25,19,2,54,sandMat);
+}
+// natural stone bridges: simple block spans with chunky supports
+for(const z of [-230,-930]){
+ box(world,0,57,z,205,17,36,rockMats[2]);
+ box(world,-88,17,z,30,100,38,rockMats[1]);
+ box(world,88,17,z,30,100,38,rockMats[1]);
+}
+// scattered needle rocks
+for(let i=0;i<13;i++){
+ const side=i%2?1:-1,z=-120-i*105,x=side*(48+(i%4)*17),h=25+(i%5)*13;
+ const needle=new THREE.Mesh(new THREE.ConeGeometry(7+(i%3)*2,h,5),rockMats[i%6]);
+ needle.position.set(x,-12+h/2,z);world.add(needle);
+}
+// low-poly riverbank shrubs
+const bushMat=mat(0x49634a);
+for(let i=0;i<75;i++){
+ const side=i%2?1:-1,z=150-(i*31)%1450,x=side*(47+(i%5)*5);
+ const b=new THREE.Mesh(new THREE.IcosahedronGeometry(3+(i%4),1),bushMat);
+ b.position.set(x,-22,z);b.scale.y=.65;world.add(b);
+}
+
+function makeJet(primary,secondary){
+ const g=new THREE.Group();
+ // Blockout silhouette: center fuselage, swept wings, twin fins, tailplanes.
+ box(g,0,0,0,5,4,25,primary);
+ box(g,0,1.1,-1,3.2,2.2,12,secondary);
+ const wingL=box(g,-9,-.3,-1,15,1.2,10,primary);wingL.rotation.y=-.22;
+ const wingR=box(g,9,-.3,-1,15,1.2,10,primary);wingR.rotation.y=.22;
+ box(g,-4,2,-9,1.1,5,4,secondary).rotation.z=-.18;
+ box(g,4,2,-9,1.1,5,4,secondary).rotation.z=.18;
+ box(g,0,1.5,7,2.5,2.2,5,secondary);
+ const canopy=new THREE.Mesh(new THREE.BoxGeometry(2.5,1.7,7),glass);canopy.position.set(0,2.4,-4);g.add(canopy);
+ // twin engine blocks and dark nozzle faces
+ for(const x of [-2.1,2.1]){
+  box(g,x,-1.2,10,1.6,1.6,4,dark);
+  box(g,x,-1.2,12.15,1.3,1.3,.35,mat(0x171d22));
+ }
+ return g;
+}
+const player=makeJet(grey,dark);scene.add(player);
+const enemies=[makeJet(mat(0x252b32),mat(0x111820)),makeJet(mat(0x343a40),mat(0x151b22))];
+enemies.forEach((e,i)=>{scene.add(e);e.scale.setScalar(.82);});
+const clock=new THREE.Clock();
+const temp=new THREE.Vector3();
+function smooth(t){return t*t*(3-2*t)}
+function animate(){
+ requestAnimationFrame(animate);
+ const t=clock.getElapsedTime(), travel=t*105;
+ // Move the world toward the fixed chase camera to create sustained forward flight.
+ world.position.z=(travel%82);
+ // The opening entrance is a quick lower-left pass into the stable center composition.
+ const intro=Math.min(1,t/.5), introEase=smooth(intro);
+ player.position.set(THREE.MathUtils.lerp(-18,0,introEase),-1+Math.sin(t*1.8)*.7,0);
+ player.rotation.set(.012*Math.sin(t*.8),.012*Math.sin(t*.55),.018*Math.sin(t*1.15));
+ enemies.forEach((e,i)=>{
+  const phase=t*.75+i*2.2;
+  e.position.set((i===0?-1:1)*(17+Math.sin(phase)*10)+Math.sin(t*.34+i)*5,
+   5+Math.sin(phase*1.2)*5,
+   -82-i*27+Math.sin(t*.5+i)*9);
+  e.rotation.set(.015*Math.sin(phase),.02*Math.sin(phase*.7),.035*Math.sin(phase));
+ });
+ // Camera remains locked behind the player, level and looking straight down the canyon.
+ camera.position.set(0,13,43);
+ camera.lookAt(0,1,-125);
+ // restrained banked-turn choreography, with camera horizon held level
+ const turn=Math.sin(t*.42);
+ player.rotation.z+=turn*.012;
+ // Gentle water shimmer
+ waterMat.color.setHSL(.52,.32,.24+.025*Math.sin(t*2.2));
+ renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{const w=frame.clientWidth,h=frame.clientHeight;renderer.setSize(1080,1920,false);});
+</script>
+</div>
+</body>
+</html>
