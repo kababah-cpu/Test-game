@@ -50,9 +50,46 @@ scene.add(new THREE.HemisphereLight(0xc9d8e4,0x573526,2.0));
 const sun=new THREE.DirectionalLight(0xffd4a0,2.6);sun.position.set(-180,260,120);scene.add(sun);
 
 const mat=(color,roughness=1)=>new THREE.MeshStandardMaterial({color,roughness});
-const rockMats=[0x75402f,0x96533a,0xb66c48,0x874936,0xc08055,0x63382f].map(c=>mat(c));
+
+// Small procedural canvas maps keep the material library self-contained.
+function canvasTexture(draw,size=512,colorSpace=true){
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
+ const ctx=canvas.getContext('2d');draw(ctx,size);
+ const texture=new THREE.CanvasTexture(canvas);
+ texture.colorSpace=colorSpace?THREE.SRGBColorSpace:THREE.NoColorSpace;
+ texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+ texture.anisotropy=8;
+ return texture;
+}
+const paintMap=canvasTexture((ctx,s)=>{
+ ctx.fillStyle='#aeb8c0';ctx.fillRect(0,0,s,s);
+ for(let i=0;i<14000;i++){const v=Math.random()*70;ctx.fillStyle='rgba('+v+','+v+','+v+',.10)';ctx.fillRect(Math.random()*s,Math.random()*s,1.5,1.5);}
+});
+const heatMap=canvasTexture((ctx,s)=>{
+ const g=ctx.createLinearGradient(0,0,s,s);
+ g.addColorStop(0,'#454b50');g.addColorStop(.24,'#936044');g.addColorStop(.48,'#5c6b70');g.addColorStop(.7,'#a46b49');g.addColorStop(1,'#343a40');
+ ctx.fillStyle=g;ctx.fillRect(0,0,s,s);
+ for(let i=0;i<2200;i++){ctx.fillStyle=Math.random()>.5?'rgba(235,155,91,.12)':'rgba(8,14,18,.16)';ctx.fillRect(Math.random()*s,Math.random()*s,Math.random()*18+2,Math.random()*3+1);}
+});
+const rockColorMap=canvasTexture((ctx,s)=>{
+ const g=ctx.createLinearGradient(0,0,s,s);g.addColorStop(0,'#b27b58');g.addColorStop(.5,'#76503f');g.addColorStop(1,'#493b35');
+ ctx.fillStyle=g;ctx.fillRect(0,0,s,s);
+ for(let y=0;y<s;y+=22){ctx.beginPath();ctx.moveTo(0,y+Math.random()*8);for(let x=0;x<=s;x+=24)ctx.lineTo(x,y+Math.sin(x*.035+y)*7+(Math.random()-.5)*8);ctx.strokeStyle=Math.random()>.5?'rgba(218,174,130,.28)':'rgba(24,18,16,.30)';ctx.lineWidth=2+Math.random()*8;ctx.stroke();}
+ for(let i=0;i<5000;i++){const v=Math.random()>.5?235:12;ctx.fillStyle='rgba('+v+','+v+','+v+','+(Math.random()*.13)+')';ctx.fillRect(Math.random()*s,Math.random()*s,2,2);}
+});
+const rockBumpMap=canvasTexture((ctx,s)=>{
+ ctx.fillStyle='#777';ctx.fillRect(0,0,s,s);
+ for(let y=0;y<s;y+=18){ctx.beginPath();ctx.moveTo(0,y);for(let x=0;x<=s;x+=22)ctx.lineTo(x,y+Math.sin(x*.04+y)*9+(Math.random()-.5)*10);ctx.strokeStyle='rgb('+Math.floor(75+Math.random()*150)+','+Math.floor(75+Math.random()*150)+','+Math.floor(75+Math.random()*150)+')';ctx.lineWidth=3+Math.random()*8;ctx.stroke();}
+},512,false);
+const rockMats=[0x75402f,0x96533a,0xb66c48,0x874936,0xc08055,0x63382f].map((c,i)=>new THREE.MeshStandardMaterial({
+ color:c,map:rockColorMap,bumpMap:rockBumpMap,bumpScale:.13,roughness:.96,metalness:0
+}));
 const darkRock=mat(0x4c3029), waterMat=new THREE.MeshStandardMaterial({color:0x315d65,roughness:.24,metalness:.18});
-const sandMat=mat(0xb68a62), grey=mat(0x777f83,.72), dark=mat(0x343c43,.8), glass=new THREE.MeshStandardMaterial({color:0x152d3c,metalness:.45,roughness:.18});
+const sandMat=mat(0xb68a62);
+const mattePaint=new THREE.MeshStandardMaterial({color:0xffffff,map:paintMap,roughness:.9,metalness:.06});
+const burntMetal=new THREE.MeshStandardMaterial({color:0xffffff,map:heatMap,roughness:.46,metalness:.88});
+const grey=mat(0x777f83,.72), dark=burntMetal;
+const glass=new THREE.MeshPhysicalMaterial({color:0xb9e4ee,metalness:0,roughness:.055,transmission:1,thickness:.28,ior:1.46,transparent:true,opacity:1,clearcoat:1,clearcoatRoughness:.035,side:THREE.DoubleSide});
 const world=new THREE.Group();scene.add(world);
 
 function box(parent,x,y,z,sx,sy,sz,material){
@@ -116,7 +153,7 @@ function makeJet(primary,secondary){
  }
  return g;
 }
-const player=makeJet(grey,dark);scene.add(player);
+const player=makeJet(mattePaint,burntMetal);scene.add(player);
 const enemies=[makeJet(mat(0x252b32),mat(0x111820)),makeJet(mat(0x343a40),mat(0x151b22))];
 enemies.forEach((e,i)=>{scene.add(e);e.scale.setScalar(.82);});
 const clock=new THREE.Clock();
